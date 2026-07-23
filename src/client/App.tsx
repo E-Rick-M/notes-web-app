@@ -2,7 +2,8 @@ import { EditorContent, type Editor, type JSONContent, useEditor } from '@tiptap
 import StarterKit from '@tiptap/starter-kit'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccountControl } from './AccountControl'
-import { ResetPasswordScreen } from './AuthPanel'
+import { AuthPanel } from './AuthPanel'
+import { authClient } from './auth-client'
 import {
   clearDraftState,
   createGuestDraft,
@@ -32,6 +33,9 @@ export function App() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saveRevision, setSaveRevision] = useState(0)
+  const [accountOpen, setAccountOpen] = useState(false)
+  const { data: session, isPending: sessionPending, refetch: refetchSession } =
+    authClient.useSession()
   const stateRef = useRef(draftState)
   const hasUnsavedChanges = useRef(false)
 
@@ -186,10 +190,6 @@ export function App() {
     }
   }
 
-  if (window.location.pathname === '/reset-password') {
-    return <ResetPasswordScreen />
-  }
-
   if (loadError !== null) {
     return (
       <main className="recovery-shell">
@@ -301,51 +301,70 @@ export function App() {
               <span aria-hidden="true">↘</span>
               Draft not sent to a server
             </div>
-            <AccountControl />
+            <AccountControl
+              isPending={sessionPending}
+              name={session?.user.name}
+              onOpen={() => setAccountOpen(true)}
+            />
           </div>
         </header>
 
-        {saveError !== null ? (
-          <div className="save-error" role="alert">
-            <span>{saveError} Your current edits are still open.</span>
-            <button type="button" onClick={retrySave}>
-              Retry
-            </button>
+        {accountOpen ? (
+          <div className="auth-page">
+            <AuthPanel
+              initialMode={session ? 'sessions' : 'sign-in'}
+              currentSessionId={session?.session.id}
+              signedInEmail={session?.user.email}
+              signedInName={session?.user.name}
+              onClose={() => setAccountOpen(false)}
+              onSessionChange={() => void refetchSession()}
+            />
           </div>
-        ) : null}
-
-        {activeDraft === null ? (
-          <section className="empty-workspace" aria-labelledby="empty-title">
-            <span className="empty-glyph" aria-hidden="true">
-              ✦
-            </span>
-            <p className="eyebrow">A quiet place to begin</p>
-            <h1 id="empty-title">Write it down before it slips away.</h1>
-            <p>
-              Create a private guest draft. It autosaves in this browser and stays off the server.
-            </p>
-            <button className="primary-button" type="button" onClick={createDraft}>
-              Create your first draft
-            </button>
-          </section>
         ) : (
-          <article className="document-shell">
-            <input
-              className="title-input"
-              aria-label="Note title"
-              maxLength={TITLE_LIMIT}
-              placeholder="Untitled note"
-              value={activeDraft.title}
-              onChange={(event) =>
-                updateDraft(activeDraft.id, { title: event.currentTarget.value })
-              }
-            />
-            <GuestEditor
-              key={activeDraft.id}
-              draft={activeDraft}
-              onContentChange={(content) => updateDraft(activeDraft.id, { content })}
-            />
-          </article>
+          <>
+            {saveError !== null ? (
+              <div className="save-error" role="alert">
+                <span>{saveError} Your current edits are still open.</span>
+                <button type="button" onClick={retrySave}>
+                  Retry
+                </button>
+              </div>
+            ) : null}
+
+            {activeDraft === null ? (
+              <section className="empty-workspace" aria-labelledby="empty-title">
+                <span className="empty-glyph" aria-hidden="true">
+                  ✦
+                </span>
+                <p className="eyebrow">A quiet place to begin</p>
+                <h1 id="empty-title">Write it down before it slips away.</h1>
+                <p>
+                  Create a private guest draft. It autosaves in this browser and stays off the server.
+                </p>
+                <button className="primary-button" type="button" onClick={createDraft}>
+                  Create your first draft
+                </button>
+              </section>
+            ) : (
+              <article className="document-shell">
+                <input
+                  className="title-input"
+                  aria-label="Note title"
+                  maxLength={TITLE_LIMIT}
+                  placeholder="Untitled note"
+                  value={activeDraft.title}
+                  onChange={(event) =>
+                    updateDraft(activeDraft.id, { title: event.currentTarget.value })
+                  }
+                />
+                <GuestEditor
+                  key={activeDraft.id}
+                  draft={activeDraft}
+                  onContentChange={(content) => updateDraft(activeDraft.id, { content })}
+                />
+              </article>
+            )}
+          </>
         )}
       </main>
     </div>

@@ -80,6 +80,28 @@ describe('guest workspace', () => {
     )
   })
 
+  it('opens authentication as a separate workspace with a visible registration option', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Create your first draft' }))
+    await user.type(screen.getByRole('textbox', { name: 'Note title' }), 'Private thought')
+    await user.click(screen.getByRole('button', { name: 'Sign in / Register' }))
+
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Note title' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Show account creation form' }))
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeTruthy()
+    expect(screen.getByLabelText('Name')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Close account panel' }))
+    expect(screen.getByRole('textbox', { name: 'Note title' })).toHaveProperty(
+      'value',
+      'Private thought',
+    )
+  })
+
   it('keeps editor documents isolated when switching between drafts', async () => {
     const user = userEvent.setup()
     const first = createGuestDraft('first')

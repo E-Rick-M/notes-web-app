@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 
 Object.assign(Bun.env, {
-  DATABASE_URL: 'postgresql://noteapp:noteapp@localhost:5432/noteapp',
+  DATABASE_PATH: ':memory:',
   BETTER_AUTH_SECRET: 'a-secure-test-secret-with-32-characters',
   BETTER_AUTH_URL: 'http://localhost:3000',
   TRUSTED_ORIGINS: 'http://localhost:3000',
-  SMTP_HOST: 'localhost',
-  SMTP_PORT: '1025',
-  SMTP_SECURE: 'false',
-  SMTP_FROM: 'NoteApp <no-reply@noteapp.local>',
 })
 
 const { app } = await import('./app')

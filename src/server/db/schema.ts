@@ -1,26 +1,28 @@
-import { relations } from 'drizzle-orm'
-import { boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { relations, sql } from 'drizzle-orm'
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
-export const users = pgTable('users', {
+const timestamp = (name: string) => integer(name, { mode: 'timestamp' })
+
+export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
-  emailVerified: boolean('email_verified').default(false).notNull(),
+  emailVerified: integer('email_verified', { mode: 'boolean' }).default(false).notNull(),
   image: text('image'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at').default(sql`(unixepoch())`).notNull(),
   updatedAt: timestamp('updated_at')
-    .defaultNow()
+    .default(sql`(unixepoch())`)
     .$onUpdate(() => new Date())
     .notNull(),
 })
 
-export const sessions = pgTable(
+export const sessions = sqliteTable(
   'sessions',
   {
     id: text('id').primaryKey(),
     expiresAt: timestamp('expires_at').notNull(),
     token: text('token').notNull().unique(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at').default(sql`(unixepoch())`).notNull(),
     updatedAt: timestamp('updated_at')
       .$onUpdate(() => new Date())
       .notNull(),
@@ -33,7 +35,7 @@ export const sessions = pgTable(
   (table) => [index('sessions_userId_idx').on(table.userId)],
 )
 
-export const accounts = pgTable(
+export const accounts = sqliteTable(
   'accounts',
   {
     id: text('id').primaryKey(),
@@ -49,7 +51,7 @@ export const accounts = pgTable(
     refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
     scope: text('scope'),
     password: text('password'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at').default(sql`(unixepoch())`).notNull(),
     updatedAt: timestamp('updated_at')
       .$onUpdate(() => new Date())
       .notNull(),
@@ -57,16 +59,16 @@ export const accounts = pgTable(
   (table) => [index('accounts_userId_idx').on(table.userId)],
 )
 
-export const verifications = pgTable(
+export const verifications = sqliteTable(
   'verifications',
   {
     id: text('id').primaryKey(),
     identifier: text('identifier').notNull(),
     value: text('value').notNull(),
     expiresAt: timestamp('expires_at').notNull(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: timestamp('created_at').default(sql`(unixepoch())`).notNull(),
     updatedAt: timestamp('updated_at')
-      .defaultNow()
+      .default(sql`(unixepoch())`)
       .$onUpdate(() => new Date())
       .notNull(),
   },

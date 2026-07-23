@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useId, useState } from 'react'
 import { authClient } from './auth-client'
 
-type AuthMode = 'sign-in' | 'sign-up' | 'forgot' | 'verify' | 'sessions'
+type AuthMode = 'sign-in' | 'sign-up' | 'sessions'
 
 interface AuthPanelProps {
   initialMode?: AuthMode
@@ -34,12 +34,10 @@ export function AuthPanel({
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const changeMode = (nextMode: AuthMode) => {
     setMode(nextMode)
-    setMessage(null)
     setError(null)
     setPassword('')
   }
@@ -48,14 +46,12 @@ export function AuthPanel({
     event.preventDefault()
     setPending(true)
     setError(null)
-    setMessage(null)
 
     if (mode === 'sign-up') {
       const result = await authClient.signUp.email({
         name: name.trim(),
         email: email.trim(),
         password,
-        callbackURL: '/',
       })
       setPending(false)
 
@@ -64,8 +60,8 @@ export function AuthPanel({
         return
       }
 
-      setMessage('Check your email to verify your account before signing in.')
-      setMode('verify')
+      onSessionChange()
+      onClose()
       return
     }
 
@@ -77,12 +73,7 @@ export function AuthPanel({
     setPending(false)
 
     if (result.error) {
-      if (result.error.status === 403) {
-        setMessage('Verify your email before signing in. You can resend the message below.')
-        setMode('verify')
-      } else {
-        setError('Email or password is incorrect.')
-      }
+      setError('Email or password is incorrect.')
       return
     }
 
@@ -90,63 +81,23 @@ export function AuthPanel({
     onClose()
   }
 
-  const requestReset = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setPending(true)
-    setError(null)
-
-    const result = await authClient.requestPasswordReset({
-      email: email.trim(),
-      redirectTo: `${window.location.origin}/reset-password`,
-    })
-    setPending(false)
-
-    if (result.error) {
-      setError('The reset request could not be sent. Try again shortly.')
-      return
-    }
-
-    setMessage('If an account uses that email, a password reset message is on its way.')
-  }
-
-  const resendVerification = async () => {
-    setPending(true)
-    setError(null)
-    const result = await authClient.sendVerificationEmail({
-      email: email.trim(),
-      callbackURL: '/',
-    })
-    setPending(false)
-
-    if (result.error) {
-      setError('The verification message could not be sent. Try again shortly.')
-      return
-    }
-
-    setMessage('If the account needs verification, a fresh message is on its way.')
-  }
-
   return (
-    <div
-      className="auth-overlay"
-      role="presentation"
+    <section
+      className="auth-panel"
+      aria-labelledby="auth-title"
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose()
       }}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
     >
-      <section className="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-        <button className="auth-close" type="button" aria-label="Close account panel" autoFocus onClick={onClose}>
-          ×
-        </button>
-        <div className="auth-brand">
-          <span className="brand-mark" aria-hidden="true">N</span>
-          <p className="eyebrow">Private by default</p>
-        </div>
+      <button className="auth-close" type="button" aria-label="Close account panel" autoFocus onClick={onClose}>
+        ×
+      </button>
+      <div className="auth-brand">
+        <span className="brand-mark" aria-hidden="true">N</span>
+        <p className="eyebrow">Private by default</p>
+      </div>
 
-        {mode === 'sessions' ? (
+      {mode === 'sessions' ? (
           <SessionManager
             currentSessionId={currentSessionId}
             email={signedInEmail ?? ''}
@@ -156,175 +107,53 @@ export function AuthPanel({
               onClose()
             }}
           />
-        ) : (
-          <>
-            <header className="auth-heading">
+      ) : (
+        <>
+          <AuthNavigation mode={mode} changeMode={changeMode} />
+          <header className="auth-heading">
               <h1 id="auth-title">{authTitle(mode)}</h1>
               <p>{authDescription(mode)}</p>
             </header>
 
-            {message ? <p className="auth-message" role="status">{message}</p> : null}
             {error ? <p className="auth-error" role="alert">{error}</p> : null}
 
-            {mode === 'sign-in' || mode === 'sign-up' ? (
-              <form className="auth-form" onSubmit={submitCredentials}>
-                {mode === 'sign-up' ? (
-                  <AuthField
-                    label="Name"
-                    name="name"
-                    autoComplete="name"
-                    maxLength={100}
-                    value={name}
-                    onChange={setName}
-                  />
-                ) : null}
+            <form className="auth-form" onSubmit={submitCredentials}>
+              {mode === 'sign-up' ? (
                 <AuthField
-                  label="Email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={setEmail}
+                  label="Name"
+                  name="name"
+                  autoComplete="name"
+                  maxLength={100}
+                  value={name}
+                  onChange={setName}
                 />
-                <AuthField
-                  label="Password"
-                  name="password"
-                  type="password"
-                  minLength={8}
-                  maxLength={128}
-                  autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
-                  value={password}
-                  onChange={setPassword}
-                />
-                <button className="primary-button auth-submit" type="submit" disabled={pending}>
-                  {pending ? 'Please wait…' : mode === 'sign-up' ? 'Create account' : 'Sign in'}
-                </button>
-              </form>
-            ) : null}
+              ) : null}
+              <AuthField
+                label="Email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={setEmail}
+              />
+              <AuthField
+                label="Password"
+                name="password"
+                type="password"
+                minLength={8}
+                maxLength={128}
+                autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={setPassword}
+              />
+              <button className="primary-button auth-submit" type="submit" disabled={pending}>
+                {pending ? 'Please wait…' : mode === 'sign-up' ? 'Create account' : 'Sign in'}
+              </button>
+            </form>
 
-            {mode === 'forgot' ? (
-              <form className="auth-form" onSubmit={requestReset}>
-                <AuthField
-                  label="Email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={setEmail}
-                />
-                <button className="primary-button auth-submit" type="submit" disabled={pending}>
-                  {pending ? 'Sending…' : 'Send reset email'}
-                </button>
-              </form>
-            ) : null}
-
-            {mode === 'verify' ? (
-              <div className="auth-form">
-                <AuthField
-                  label="Email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={setEmail}
-                />
-                <button
-                  className="primary-button auth-submit"
-                  type="button"
-                  disabled={pending || email.trim() === ''}
-                  onClick={resendVerification}
-                >
-                  {pending ? 'Sending…' : 'Resend verification'}
-                </button>
-              </div>
-            ) : null}
-
-            <AuthNavigation mode={mode} changeMode={changeMode} />
-          </>
-        )}
-      </section>
-    </div>
-  )
-}
-
-export function ResetPasswordScreen() {
-  const token = new URLSearchParams(window.location.search).get('token')
-  const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [pending, setPending] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-
-    if (!token) {
-      setError('This reset link is missing or invalid. Request a new one.')
-      return
-    }
-
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.')
-      return
-    }
-
-    setPending(true)
-    setError(null)
-    const result = await authClient.resetPassword({ newPassword: password, token })
-    setPending(false)
-
-    if (result.error) {
-      setError('This reset link is invalid or expired. Request a new one.')
-      return
-    }
-
-    window.history.replaceState({}, '', '/')
-    setPassword('')
-    setConfirmPassword('')
-    setMessage('Password updated. You can now return to NoteApp and sign in.')
-  }
-
-  return (
-    <main className="recovery-shell">
-      <section className="recovery-card auth-reset" aria-labelledby="reset-title">
-        <div className="brand-mark" aria-hidden="true">N</div>
-        <p className="eyebrow">Account recovery</p>
-        <h1 id="reset-title">Choose a new password</h1>
-        {message ? (
-          <>
-            <p className="auth-message" role="status">{message}</p>
-            <a className="primary-button auth-return" href="/">Return to NoteApp</a>
-          </>
-        ) : (
-          <form className="auth-form" onSubmit={submit}>
-            {error ? <p className="auth-error" role="alert">{error}</p> : null}
-            <AuthField
-              label="New password"
-              name="new-password"
-              type="password"
-              minLength={8}
-              maxLength={128}
-              autoComplete="new-password"
-              value={password}
-              onChange={setPassword}
-            />
-            <AuthField
-              label="Confirm new password"
-              name="confirm-password"
-              type="password"
-              minLength={8}
-              maxLength={128}
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={setConfirmPassword}
-            />
-            <button className="primary-button auth-submit" type="submit" disabled={pending}>
-              {pending ? 'Updating…' : 'Update password'}
-            </button>
-          </form>
-        )}
-      </section>
-    </main>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -477,25 +306,38 @@ function AuthField({ label, name, type = 'text', value, onChange, ...inputProps 
 function AuthNavigation({ mode, changeMode }: { mode: AuthMode; changeMode(mode: AuthMode): void }) {
   return (
     <nav className="auth-navigation" aria-label="Account options">
-      {mode !== 'sign-in' ? <button type="button" onClick={() => changeMode('sign-in')}>Sign in</button> : null}
-      {mode !== 'sign-up' ? <button type="button" onClick={() => changeMode('sign-up')}>Create account</button> : null}
-      {mode !== 'forgot' ? <button type="button" onClick={() => changeMode('forgot')}>Forgot password?</button> : null}
+      <button
+        className={mode === 'sign-in' ? 'is-active' : undefined}
+        type="button"
+        aria-label="Show sign-in form"
+        aria-current={mode === 'sign-in' ? 'page' : undefined}
+        onClick={() => changeMode('sign-in')}
+      >
+        Sign in
+      </button>
+      <button
+        className={mode === 'sign-up' ? 'is-active' : undefined}
+        type="button"
+        aria-label="Show account creation form"
+        aria-current={mode === 'sign-up' ? 'page' : undefined}
+        onClick={() => changeMode('sign-up')}
+      >
+        Create account
+      </button>
     </nav>
   )
 }
 
 function authTitle(mode: AuthMode): string {
-  if (mode === 'sign-up') return 'Create your account'
-  if (mode === 'forgot') return 'Reset your password'
-  if (mode === 'verify') return 'Check your email'
-  return 'Welcome back'
+  return mode === 'sign-up' ? 'Create your account' : 'Welcome back'
 }
 
 function authDescription(mode: AuthMode): string {
-  if (mode === 'sign-up') return 'Your guest drafts stay in this browser until you explicitly save them to your account.'
-  if (mode === 'forgot') return 'Enter your email. The response is the same whether or not an account exists.'
-  if (mode === 'verify') return 'Email verification is required before NoteApp creates a session.'
-  return 'Sign in to prepare for account-backed notes. Your current guest drafts remain local.'
+  if (mode === 'sign-up') {
+    return 'Create an account with your email and password. No email confirmation is required.'
+  }
+
+  return 'Sign in with your email and password. Your current guest drafts remain local.'
 }
 
 function sessionLabel(userAgent?: string | null): string {

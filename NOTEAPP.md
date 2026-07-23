@@ -39,10 +39,10 @@ The researched versions below were current on July 23, 2026. Exact versions will
 | Frontend | React + Vite | Current compatible releases | Browser application and production client build |
 | API | Hono | 4.12.31 | Bun-native HTTP API, middleware, and static asset serving |
 | Rich-text editor | Tiptap React | 3.28.0 | Extensible rich-text note editor |
-| Authentication | Better Auth | 1.6.25 | Users, credentials, verification, sessions, and auth endpoints |
-| Database | PostgreSQL | Current supported release | Relational data, JSONB content, concurrency, and full-text search |
-| ORM and migrations | Drizzle ORM | 0.45.2 | Database schema, queries, and migrations |
-| Database driver | Bun SQL through Drizzle | Compatible release | Native PostgreSQL connectivity from Bun |
+| Authentication | Better Auth | 1.6.25 | Email/password accounts, sessions, and auth endpoints |
+| Database | SQLite (Bun built-in) | Bun-compatible release | Embedded relational storage in an automatically created local file |
+| ORM and migrations | Drizzle ORM | 0.45.2 | SQLite schema, queries, and migrations |
+| Database driver | `bun:sqlite` through Drizzle | Bun 1.3.14 built-in | Native SQLite access without an external database service |
 
 ### Application shape
 
@@ -52,12 +52,13 @@ The preferred architecture is a Bun-native monolith with clear client and server
 - pnpm is the only package manager; project commands and dependency operations use pnpm rather than npm.
 - Hono provides the API and runs on Bun.
 - Better Auth is mounted under the Hono API.
-- Drizzle accesses PostgreSQL through Bun SQL.
+- Drizzle accesses SQLite through Bun's built-in `bun:sqlite` driver.
+- The server creates the configured database file and parent directory when absent, then applies committed migrations automatically at startup.
 - Hono serves the built Vite assets in production.
 - During development, Vite proxies API requests to Hono.
 - The frontend, note API, and authentication API use one production origin.
 
-A single origin avoids unnecessary cross-origin cookie and CORS complexity and preserves secure `SameSite=Lax` session-cookie behavior.
+A single origin avoids unnecessary cross-origin cookie and CORS complexity and preserves secure `SameSite=Lax` session-cookie behavior. `DATABASE_PATH` defaults to `./data/noteapp.sqlite`; no database server or manual file creation is required. SQLite's write-concurrency limits are acceptable for the initial single-instance release and must be reassessed before horizontal scaling.
 
 Next.js remains a viable alternative if server-rendered public pages become a primary requirement, but it is not the default because the Hono/Vite design keeps Bun as the explicit production runtime and has fewer server/client framework concepts.
 
@@ -81,8 +82,8 @@ Task lists may be included through a separate Tiptap extension. Images, files, t
 
 ### Content persistence
 
-- The canonical document is Tiptap/ProseMirror JSON stored in PostgreSQL `jsonb`.
-- Extracted plain text is stored for previews and full-text search.
+- The canonical document is Tiptap/ProseMirror JSON serialized in a SQLite text column and decoded through the data layer.
+- Extracted plain text is stored for previews and SQLite FTS5 search.
 - Read-only content can be rendered with Tiptap's static renderer.
 - Incoming JSON must be checked against the approved Tiptap schema.
 - Each note stores a content schema version so extension changes can be migrated safely.
@@ -92,14 +93,15 @@ Task lists may be included through a separate Tiptap extension. Images, files, t
 
 The first authentication release will use Better Auth with:
 
-- Email and password registration
-- Required email verification
+- Email and password registration with an immediate session
+- No email confirmation requirement
 - Sign-in and sign-out
-- Password reset
 - Database-backed sessions
 - Session listing and revocation where exposed in account settings
+- A dedicated account workspace below the application header, rather than a full-screen overlay over note content
+- Clearly visible sign-in and create-account navigation
 
-Social login may be added later. Magic links, email OTP, passkeys, two-factor authentication, organizations, and other plugins are outside the initial scope.
+Email delivery, password recovery, email confirmation, social login, magic links, email OTP, passkeys, two-factor authentication, organizations, and other plugins are deferred. No SMTP service or email provider is required for the current release.
 
 ### Authentication security decisions
 
@@ -111,7 +113,7 @@ Social login may be added later. Magic links, email OTP, passkeys, two-factor au
 - Use only required Better Auth plugins and keep Better Auth and scoped packages patched.
 - Enable dependency auditing and security-advisory monitoring.
 - Configure trusted proxy and client-IP headers according to the production host.
-- Store rate-limit state in PostgreSQL or shared secondary storage when running multiple application instances.
+- The initial single-instance deployment may use process-local rate-limit state. Move rate limits to shared secondary storage before running multiple application instances.
 
 Better Auth establishes user identity. It does not replace NoteApp's note-level authorization. The unauthenticated guest-draft flow remains client-side; it does not create an anonymous Better Auth account or bypass authorization on the note API.
 
@@ -148,14 +150,14 @@ Future public links should begin as revocable, read-only links. Anonymous editab
 
 ## Conceptual data model
 
-Better Auth owns its required user, account, session, and verification tables. NoteApp adds application tables conceptually equivalent to the following.
+Better Auth owns its internal authentication tables. NoteApp adds application tables conceptually equivalent to the following.
 
 ### Notes
 
 - Unique note ID
 - Owner user ID
 - Separate title
-- Tiptap content as JSONB
+- Tiptap content as serialized JSON text
 - Extracted plain text
 - Content schema version
 - Optimistic concurrency version
@@ -180,7 +182,7 @@ Better Auth owns its required user, account, session, and verification tables. N
 - Tags and note-tag relationships
 - Attachment metadata
 
-PostgreSQL full-text search should index the title and extracted plain text. The complete editor JSON does not need a broad JSONB index for initial note search.
+SQLite FTS5 should index note titles and extracted plain text. The complete editor JSON is not indexed for initial note search.
 
 ## Guest drafts
 
@@ -217,7 +219,7 @@ This model supports safe editing from multiple tabs and sequential shared editin
 - Never place note content, passwords, session tokens, or invitation tokens in logs or analytics.
 - Rate-limit authentication, invitation, search-abuse, and public-link endpoints as appropriate.
 - Use TLS in transit and encrypted managed storage/backups at rest.
-- Back up PostgreSQL and periodically verify restoration.
+- Back up the SQLite database file using SQLite's online backup mechanism (or a host snapshot designed for SQLite) and periodically verify restoration.
 - Recheck access for attachment downloads and collaboration connections if those features are added.
 
 Server-side encryption at rest is not end-to-end encryption. Application operators with production database access may technically access note content. E2EE would require a separate product and architecture decision because it conflicts with server-side search, rendering, recovery, and sharing workflows.
@@ -227,9 +229,8 @@ Server-side encryption at rest is not end-to-end encryption. Application operato
 ### Included
 
 - Create and edit a browser-local guest draft without signing in
-- Register, verify email, sign in, and sign out
+- Register with email/password, receive an immediate session, sign in, and sign out
 - Convert a guest draft into an account-owned note after authentication
-- Reset password
 - Create and rename persisted notes as an authenticated user
 - Edit rich-text content
 - Autosave with status and conflict handling
@@ -254,6 +255,7 @@ Server-side encryption at rest is not end-to-end encryption. Application operato
 - Nested folder hierarchies
 - Detailed note history on every keystroke
 - Native mobile applications
+- Email confirmation and password recovery
 
 ## Validation priorities
 
@@ -276,9 +278,9 @@ Testing must cover more than basic CRUD behavior.
 
 ## Delivery sequence
 
-1. Establish the pnpm-managed Bun, React/Vite, Hono, Drizzle, and PostgreSQL foundation.
+1. Establish the pnpm-managed Bun, React/Vite, Hono, Drizzle, and automatically provisioned SQLite foundation.
 2. Integrate Tiptap with browser-local guest drafts.
-3. Integrate Better Auth with verification, password reset, and database sessions.
+3. Integrate Better Auth with direct email/password registration, sign-in, and database sessions.
 4. Add idempotent guest-draft conversion after authentication.
 5. Implement private persisted-note CRUD, trash, and server-side ownership checks.
 6. Integrate Tiptap JSON persistence and content validation.
@@ -303,6 +305,8 @@ Testing must cover more than basic CRUD behavior.
 - [Better Auth security advisories](https://github.com/better-auth/better-auth/security/advisories)
 - [Hono on Bun](https://hono.dev/docs/getting-started/bun)
 - [Hono CSRF middleware](https://hono.dev/docs/middleware/builtin/csrf)
-- [Drizzle with Bun SQL](https://orm.drizzle.team/docs/connect-bun-sql)
-- [PostgreSQL JSON types](https://www.postgresql.org/docs/current/datatype-json.html)
-- [PostgreSQL full-text search](https://www.postgresql.org/docs/current/textsearch-tables.html)
+- [Drizzle with Bun SQLite](https://orm.drizzle.team/docs/get-started/bun-sqlite-new)
+- [Bun SQLite](https://bun.com/docs/api/sqlite)
+- [SQLite JSON functions](https://sqlite.org/json1.html)
+- [SQLite FTS5](https://sqlite.org/fts5.html)
+- [SQLite online backup API](https://sqlite.org/backup.html)
