@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "skills": {
+    "code-review": {
+      "source": "maxedapps/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/code-review/SKILL.md",
+      "computedHash": "274fbde595f9efcfdeff55194e645782010b925460e89149872a7ed5e08fbd63"
+    },
+    "create-plan": {
+      "source": "maxedapps/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/create-plan/SKILL.md",
+      "computedHash": "e88093ded2d7e03a7c2fe9d880537d710d88c827dac3f7553a1ba310221e5e7a"
+    },
+    "create-skill": {
+      "source": "maxedapps/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/create-skill/SKILL.md",
+      "computedHash": "fa101a482706e85c553cc8695f907e4668eb67c096ba694fe86f2573121c728a"
+    },
+    "create-slides": {
+      "source": "maxedapps/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/create-slides/SKILL.md",
+      "computedHash": "5218ed80f8a023472f69502a84d3d33b3789a6d11aa2c07c9e67af2a7f07278d"
+    },
+    "decomplex": {
+      "source": "maxedapps/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/decomplex/SKILL.md",
+      "computedHash": "47fb6a37e9339df4c0e20a1a6b56745b029fe31d02d6e1abecefddb0c3ed279a"
+    },
+    "generate-image": {
+      "source": "maxedapps/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/generate-image/SKILL.md",
+      "computedHash": "ad20cf0f3e1b3215a71d6135582f736ee98d0beb73087b73d12881dc3d1f4710"
+    },
+    "implement-plan": {
+      "source": "maxedapps/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/implement-plan/SKILL.md",
+      "computedHash": "c4c2ddf124c166386a45aa60f86127080edd663bc969aa20455e35993f1bdfed"
+    },
+    "use-pi-subagents": {
+      "source": "maxedapps/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/use-pi-subagents/SKILL.md",
+      "computedHash": "acc32ca122dd4d83911e28a43f873fb45290fce3d608ed6a427d205606f458dd"
+    },
+    "use-subagents": {
+      "source": "maxedapps/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/use-subagents/SKILL.md",
+      "computedHash": "377bdf1b899c48c756335b48e2a716d9e53efa60c6efe012f1082de5a684dee6"
+    },
+    "vps-setup-hardening": {
+      "source": "maxedapps/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/vps-setup-hardening/SKILL.md",
+      "computedHash": "a17bc5f7745e53058a832d58105b886645c314fd9cb4c398135bfbfad9f02b64"
+    },
+    "web-research": {
+      "source": "maxedapps/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/web-research/SKILL.md",
+      "computedHash": "82d78799887392fcc7fd8e1614e43b75c07fef4475e13a43a8bdd77950ebd507"
+    }
+  }
+}
